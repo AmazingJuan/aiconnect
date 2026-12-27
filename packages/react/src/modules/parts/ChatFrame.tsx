@@ -7,6 +7,7 @@
 
 import { useCallback, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { DEFAULT_MAX_INPUT_LENGTH } from '@tensorpass/aiconnect';
 import { attachmentsOn } from '@tensorpass/aiconnect/attachments';
 import { useAiConnect } from '../../AiConnectProvider.tsx';
 import { useConversationEnd } from '../../useAiChat.ts';
@@ -96,7 +97,8 @@ export function ChatFrame({ module, chat, fieldRef, layer = ALWAYS_SHOWN, ...hea
               placeholder={module.placeholder ?? moduleMessages.placeholder} onSend={chat.ask}
               onStop={chat.stop} fieldRef={fieldRef} attachments={attachments.policy ? attachments : undefined}
               reads={chat.reads} account={account} dictation={chat.dictation}
-              voice={Boolean(policy) && policy?.voice !== false} draft={chat.draft} />
+              voice={Boolean(policy) && policy?.voice !== false} draft={chat.draft}
+              maxLength={module.guards?.maxInputLength ?? DEFAULT_MAX_INPUT_LENGTH} />
             <ModuleFoot credit={module.credit}>{module.footer}</ModuleFoot>
           </DropZone>
         </ModuleField.Provider>

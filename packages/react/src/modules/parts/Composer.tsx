@@ -4,9 +4,10 @@
 // files pasted into it, and offers the attach button; when the site takes voice, its microphone button turns the box
 // into the dictation bar, whose transcript lands in the text. A question a hand over carried to the page comes in as
 // its text, for the visitor to send. While a question asked before the connection waits for it, Send stays held and
-// the next question stays in the box.
+// the next question stays in the box. A question longer than the chat takes stays in the box too, under a note that
+// says so, for the visitor to shorten.
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChangeEvent, ClipboardEvent, FormEvent, KeyboardEvent, RefObject } from 'react';
 import type { Dictation, ReadableParts } from '@tensorpass/aiconnect';
 import type { PreparedAttachment } from '@tensorpass/aiconnect/attachments';
@@ -43,6 +44,8 @@ export interface ComposerProps {
   voice?: boolean;
   // The question a hand over carried to the page (`ModuleChat.draft`).
   draft?: string;
+  // The most characters a question may have. A longer one stays in the box, for the visitor to shorten.
+  maxLength?: number;
 }
 
 // The tallest the box grows before it scrolls, in pixels.
@@ -74,14 +77,18 @@ export function StopButton({ onStop }: { onStop: () => void }) {
   );
 }
 
-type QuestionTextOptions = Pick<ComposerProps, 'busy' | 'held' | 'onSend' | 'fieldRef' | 'attachments' | 'draft'>;
+type QuestionTextOptions = Pick<ComposerProps,
+  'busy' | 'held' | 'onSend' | 'fieldRef' | 'attachments' | 'draft' | 'maxLength'>;
 
 // The text of the question box and its keys: on a computer Enter sends unless an answer is streaming, a question
 // waits for the connection or a file is still read, and the box shrinks back once the question is sent. On a touch
 // screen the keyboard works as in a messaging app: Return adds a line and the send button sends. A dictation's
 // transcript joins the text.
-function useQuestionText({ busy, held, onSend, fieldRef, attachments, draft = '' }: QuestionTextOptions) {
+function useQuestionText(options: QuestionTextOptions) {
+  const { busy, held, onSend, fieldRef, attachments, draft = '', maxLength = Infinity } = options;
   const [text, setText] = useDraftText(draft);
+  // The text the visitor tried to send while it was too long: the note leaves once the text changes.
+  const [refused, setRefused] = useState<string | null>(null);
   const touch = useMediaQuery(COARSE_POINTER);
   // A draft takes the height of its text, as a typed question does.
   useEffect(() => {
@@ -93,6 +100,10 @@ function useQuestionText({ busy, held, onSend, fieldRef, attachments, draft = ''
   const canSend = !busy && !held && !attachments?.reading && (Boolean(text.trim()) || ready.length > 0);
   const submit = () => {
     if (!canSend) {
+      return;
+    }
+    if (text.trim().length > maxLength) {
+      setRefused(text);
       return;
     }
     onSend(text, ready);
@@ -107,6 +118,7 @@ function useQuestionText({ busy, held, onSend, fieldRef, attachments, draft = ''
   return {
     text,
     canSend,
+    tooLong: refused !== null && refused === text,
     // The label of the keyboard's Return key: Send where it sends, a new line on a touch screen.
     enterKeyHint: touch ? 'enter' as const : 'send' as const,
     insert: (words: string) => setText((current) => [current.trimEnd(), words].filter(Boolean).join(' ')),
@@ -157,7 +169,7 @@ export function Composer(props: ComposerProps) {
       fitHeight(fieldRef.current);
     }
   }, [dictating, fieldRef]);
-  const note = attachments?.note ?? voice.error;
+  const note = question.tooLong ? moduleMessages.guardTooLong : attachments?.note ?? voice.error;
   return (
     <form className="aic-composer" onSubmit={question.onSubmit}>
       {note ? <p className="aic-composer-note" role="alert">{note}</p> : null}
