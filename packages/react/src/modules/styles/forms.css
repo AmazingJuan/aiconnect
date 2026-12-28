@@ -294,3 +294,36 @@
     padding: 0 12px max(10px, env(safe-area-inset-bottom));
   }
 }
+
+/* The visitor writes on a phone held sideways, whose keyboard leaves about 110 pixels (TYPING_SHORT of pageLock.ts).
+   The header and the foot leave until the keyboard closes. The question box stays whole at the bottom, scrolls the
+   lines that do not fit, and the conversation takes what is left. */
+[data-typing-short]:is(.aic-panel, .aic-popup, .aic-page) {
+  overflow: hidden;
+}
+
+[data-typing-short]:is(.aic-panel, .aic-popup),
+[data-typing-short] .aic-page-column {
+  justify-content: flex-end;
+  padding-block: 0;
+}
+
+[data-typing-short] :is(.aic-head, .aic-module-foot) {
+  display: none;
+}
+
+[data-typing-short] .aic-log.aic-log {
+  padding-block: 0;
+}
+
+[data-typing-short] .aic-composer.aic-composer {
+  max-height: 100%;
+  padding-block: 6px;
+  overflow-y: auto;
+}
+
+/* The 28 pixels are the paddings of the composer and of the field, and the field's border. */
+[data-typing-short] .aic-field .aic-field-input {
+  max-height: calc(var(--aic-viewport-height) - 28px);
+  overflow-y: auto !important;
+}

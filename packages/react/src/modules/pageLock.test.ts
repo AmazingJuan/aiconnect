@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fitToViewport, lockPageScroll, releaseViewport, VIEWPORT_HEIGHT, VIEWPORT_TOP } from './pageLock.ts';
+import {
+  fitToViewport, lockPageScroll, releaseViewport, typingShort, VIEWPORT_HEIGHT, VIEWPORT_TOP,
+} from './pageLock.ts';
 
 // A window that scrolls where it is told and calls its scroll listeners, as a browser does after a scroll.
 function view(scrollX: number, scrollY: number) {
@@ -142,4 +144,14 @@ test('the layer follows the visual viewport and lets go of it on release', () =>
   assert.deepEqual(Object.fromEntries(properties), { [VIEWPORT_TOP]: '96px', [VIEWPORT_HEIGHT]: '412.5px' });
   releaseViewport(style);
   assert.equal(properties.size, 0);
+});
+
+test('the question box takes the screen only while the visitor writes on what a sideways keyboard leaves', () => {
+  assert.equal(typingShort(true, { height: 110, scale: 1 }), true);
+  assert.equal(typingShort(false, { height: 110, scale: 1 }), false);
+  // A phone held sideways with its keyboard closed, and an upright one with it open.
+  assert.equal(typingShort(true, { height: 292, scale: 1 }), false);
+  assert.equal(typingShort(true, { height: 400, scale: 1 }), false);
+  // An upright phone the visitor zoomed in on four times.
+  assert.equal(typingShort(true, { height: 185, scale: 4 }), false);
 });

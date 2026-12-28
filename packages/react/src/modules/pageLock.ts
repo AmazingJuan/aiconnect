@@ -100,6 +100,20 @@ export function useScrollLock(enabled: boolean) {
 export const VIEWPORT_TOP = '--aic-viewport-top';
 export const VIEWPORT_HEIGHT = '--aic-viewport-height';
 
+// The mark forms.css reads to give the question box the room the keyboard leaves on a phone held sideways, about 110
+// pixels, less than the header and the box take together.
+export const TYPING_SHORT = 'data-typing-short';
+
+// Under this height, in pixels, the header, the question box and a line of the conversation no longer fit. A phone
+// held sideways shows more than this while its keyboard is closed, and an upright one while it is open.
+const SHORT_HEIGHT = 200;
+
+// Whether the visitor writes on a screen the keyboard left too short. A pinch shrinks the visual viewport as well,
+// so the height counts as it would without the zoom.
+export function typingShort(typing: boolean, { height, scale }: Pick<VisualViewport, 'height' | 'scale'>): boolean {
+  return typing && height * scale < SHORT_HEIGHT;
+}
+
 type LayerStyle = Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'>;
 
 export function fitToViewport(style: LayerStyle, viewport: Pick<VisualViewport, 'offsetTop' | 'height'>): void {
@@ -113,7 +127,9 @@ export function releaseViewport(style: LayerStyle): void {
 }
 
 // Keeps the layer on the visual viewport while it covers the screen. The keyboard shrinks the visual
-// viewport and the browser may scroll it, so both events place the layer again.
+// viewport and the browser may scroll it, so both events place the layer again. The header comes back with
+// the event of the keyboard closing and not with the box losing the focus, so a tap on Send finds the button
+// where the visitor saw it.
 export function useViewportFit(layerRef: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {
     const layer = layerRef.current;
@@ -121,7 +137,10 @@ export function useViewportFit(layerRef: RefObject<HTMLElement | null>, enabled:
     if (!enabled || !layer || !viewport) {
       return undefined;
     }
-    const fit = () => fitToViewport(layer.style, viewport);
+    const fit = () => {
+      fitToViewport(layer.style, viewport);
+      layer.toggleAttribute(TYPING_SHORT, typingShort(layer.querySelector('textarea:focus') !== null, viewport));
+    };
     fit();
     viewport.addEventListener('resize', fit);
     viewport.addEventListener('scroll', fit);
@@ -129,6 +148,7 @@ export function useViewportFit(layerRef: RefObject<HTMLElement | null>, enabled:
       viewport.removeEventListener('resize', fit);
       viewport.removeEventListener('scroll', fit);
       releaseViewport(layer.style);
+      layer.removeAttribute(TYPING_SHORT);
     };
   }, [layerRef, enabled]);
 }
