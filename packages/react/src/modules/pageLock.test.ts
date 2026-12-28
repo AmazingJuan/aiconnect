@@ -139,9 +139,12 @@ test('the layer follows the visual viewport and lets go of it on release', () =>
       return '';
     },
   };
-  fitToViewport(style, { offsetTop: 0, height: 740 });
-  fitToViewport(style, { offsetTop: 96, height: 412.5 });
+  fitToViewport(style, { offsetTop: 0, height: 740 }, 740);
+  fitToViewport(style, { offsetTop: 96, height: 412.5 }, 740);
   assert.deepEqual(Object.fromEntries(properties), { [VIEWPORT_TOP]: '96px', [VIEWPORT_HEIGHT]: '412.5px' });
+  // The keyboard closed, and the browser still reports the offset it had.
+  fitToViewport(style, { offsetTop: 96, height: 740 }, 740);
+  assert.deepEqual(Object.fromEntries(properties), { [VIEWPORT_TOP]: '0px', [VIEWPORT_HEIGHT]: '740px' });
   releaseViewport(style);
   assert.equal(properties.size, 0);
 });

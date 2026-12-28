@@ -116,8 +116,12 @@ export function typingShort(typing: boolean, { height, scale }: Pick<VisualViewp
 
 type LayerStyle = Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'>;
 
-export function fitToViewport(style: LayerStyle, viewport: Pick<VisualViewport, 'offsetTop' | 'height'>): void {
-  style.setProperty(VIEWPORT_TOP, `${viewport.offsetTop}px`);
+// `pageHeight` is the height of the layout viewport. A visual viewport as tall as that has nowhere to move, so the
+// layer sits at the top whatever offset it reports: Safari on iOS 26 can keep the keyboard's offset after the keyboard
+// closed, until the visitor scrolls (https://bugs.webkit.org/show_bug.cgi?id=297779).
+export function fitToViewport(style: LayerStyle, viewport: Pick<VisualViewport, 'offsetTop' | 'height'>,
+  pageHeight: number): void {
+  style.setProperty(VIEWPORT_TOP, `${viewport.height >= pageHeight ? 0 : viewport.offsetTop}px`);
   style.setProperty(VIEWPORT_HEIGHT, `${viewport.height}px`);
 }
 
@@ -138,7 +142,7 @@ export function useViewportFit(layerRef: RefObject<HTMLElement | null>, enabled:
       return undefined;
     }
     const fit = () => {
-      fitToViewport(layer.style, viewport);
+      fitToViewport(layer.style, viewport, document.documentElement.clientHeight);
       layer.toggleAttribute(TYPING_SHORT, typingShort(layer.querySelector('textarea:focus') !== null, viewport));
     };
     fit();

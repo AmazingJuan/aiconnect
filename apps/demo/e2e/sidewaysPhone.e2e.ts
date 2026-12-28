@@ -41,7 +41,8 @@ async function showViewport(page: Page, shown: { height: number; offsetTop: numb
 }
 
 const KEYBOARD = { height: 110, offsetTop: 40 };
-const NO_KEYBOARD = { height: SCREEN.height, offsetTop: 0 };
+// Safari on iOS 26 can keep the offset after the keyboard closed.
+const NO_KEYBOARD = { height: SCREEN.height, offsetTop: KEYBOARD.offsetTop };
 
 // The controls the visitor writes and sends with lie whole on the part of the screen the keyboard leaves.
 async function expectBoxInView(page: Page, layer: string) {
