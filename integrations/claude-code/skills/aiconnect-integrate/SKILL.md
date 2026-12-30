@@ -34,12 +34,12 @@ Read the project's `package.json`. If it depends on `openai`, `@anthropic-ai/sdk
 
 2. Set up the site key before you write the client. Every site needs one. From version 0.1.25 of the SDK the key turns on four things for the site:
 
-   - **The free answers**: a visitor who has neither AI Wallet nor a signed in account gets 3 answers in 24 hours on the site, then the invitation to sign in.
+   - **The free answers**: a visitor who has neither AI Wallet nor a signed in account can get free answers on the site, then the invitation to sign in. Free answers depend on availability.
    - **Continue with TensorPass** in the connect window, beside Continue with OpenRouter.
    - **The listing in Explore**, the suggestions of sites in the TensorPass app.
    - **The connector**: TensorPass's connector for Claude and ChatGPT reaches the site's MCP tools at the address the page announces with the key.
 
-   On an admin panel, a back office or any page behind the site's own login, build the client with `freeAnswers: false` (`free-answers="false"` on the Web Components). Its questions and tool results carry the site's own data, which the free answers would send to free models whose providers may train on them. The page keeps the sign in, Explore and the connector.
+   On an admin panel, a back office or any page behind the site's own login, build the client with `freeAnswers: false` (`free-answers="false"` on the Web Components). Its questions and tool results carry the site's own data, which the free answers would send to an AI provider, which may use them to train its models. The page keeps the sign in, Explore and the connector.
 
    A client built without the key writes a warning to the browser's console. Do not skip this step. When the developer cannot sign in to TensorPass now, finish the other steps, then tell them the integration stays incomplete until the key is set. Give them the command `npx @tensorpass/aiconnect site-key <domain>` and the page https://plan.tensorpass.app/sites.
 
@@ -159,7 +159,7 @@ Read the project's `package.json`. If it depends on `openai`, `@anthropic-ai/sdk
 
 7. Match the modules and the connect window to the site's design system with the `--aic-*` CSS tokens (light, dark and right to left). See `/docs/guides/theming`.
 
-8. If the site sends a Content-Security-Policy, add to its `connect-src` every address the page calls: the MCP server (`'self'` when it runs on the site's origin), `https://openrouter.ai` and `https://plan.tensorpass.app` when the site offers the web accounts, and the TensorPass app, which Use TensorPass reaches on an Android phone's loopback. Import the app's sources from the SDK (0.1.21 or later), so the policy follows the SDK if its ports change:
+8. If the site sends a Content-Security-Policy, add to its `connect-src` every address the page calls: the MCP server (`'self'` when it runs on the site's origin), `https://openrouter.ai` and `https://plan.tensorpass.app` when the site offers the web accounts, and the TensorPass app, which Use TensorPass reaches on an Android phone's loopback. When the site takes attachments, add `'wasm-unsafe-eval'` to its `script-src`, for scans saved as fax, JBIG2 or JPEG 2000. Import the app's sources from the SDK (0.1.21 or later), so the policy follows the SDK if its ports change:
 
    ```ts
    import { LOCAL_CONNECT_SOURCES } from '@tensorpass/aiconnect/local-connection';
@@ -234,7 +234,7 @@ Without React, load the modules as Web Components with one script tag that carri
 <aiconnect-search mcp="/api/mcp" system="You answer questions about this site's catalog."></aiconnect-search>
 ```
 
-`<aiconnect-chat>` takes `variant` (`inline`, `panel`, `popup` or `page`), and both elements take `visitor`, `system`, `mcp`, `heading`, `intro`, `placeholder`, `suggestions` and `tool-labels` (JSON), `locale`, and `attachments` (alone for every kind, or the policy in JSON). A page that hosts the elements script itself serves the files it loads from beside it, of the same release: `aiconnect-mcp.js` when its elements name an MCP server, and `aiconnect-pdf.js` and `aiconnect-pcm-worklet.js` when it takes attachments. From another host than the page, they need an `Access-Control-Allow-Origin` header. A file the visitor attaches, such as a list someone else wrote, can ask the model for a tool call, as a tool's result can, so a page that takes attachments and has a tool that writes data or spends money needs an approval rule for that tool (step 9). The script is `dist/aiconnect-elements.js` of the npm package `@tensorpass/aiconnect-elements`, served by jsDelivr as above, or hosted with the site's files next to its source map. See `/docs/modules/web-components`.
+`<aiconnect-chat>` takes `variant` (`inline`, `panel`, `popup` or `page`), and both elements take `visitor`, `system`, `mcp`, `heading`, `intro`, `placeholder`, `suggestions` and `tool-labels` (JSON), `locale`, and `attachments` (alone for every kind, or the policy in JSON). A page that hosts the elements script itself serves the files it loads from beside it, of the same release: `aiconnect-mcp.js` when its elements name an MCP server, and `aiconnect-pdf.js`, `aiconnect-pdf-decoders.js`, `aiconnect-pdf-character-maps.js` and `aiconnect-pcm-worklet.js` when it takes attachments. From another host than the page, they need an `Access-Control-Allow-Origin` header. A file the visitor attaches, such as a list someone else wrote, can ask the model for a tool call, as a tool's result can, so a page that takes attachments and has a tool that writes data or spends money needs an approval rule for that tool (step 9). The script is `dist/aiconnect-elements.js` of the npm package `@tensorpass/aiconnect-elements`, served by jsDelivr as above, or hosted with the site's files next to its source map. See `/docs/modules/web-components`.
 
 For an interface of its own, use the client directly: `client.subscribe(listener)` for the state, `client.connect()` to ask the wallet, and `runConversation` from `@tensorpass/aiconnect` to run the tool loop. See `/docs/quickstart/javascript`.
 

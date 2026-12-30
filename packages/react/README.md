@@ -1,6 +1,6 @@
 # @tensorpass/aiconnect-react
 
-The React components and hooks of AI Connect: the connect window, a chat with your site's tools, and the interface modules (side panel, popup, inline chat, search bar, full page). Each visitor answers with their own AI account through the AI Wallet browser extension or the TensorPass app for iPhone and iPad (https://apps.apple.com/app/tensorpass/id6840627315), or signs in with OpenRouter or the TensorPass plan without either. On a site that passes its site key, the modules answer a visitor signed in to nothing with 3 free answers in 24 hours, then invite them to sign in ([free answers](https://github.com/tensorpass/aiconnect#free-answers-need-the-site-key)).
+The React components and hooks of AI Connect: the connect window, a chat with your site's tools, and the interface modules (side panel, popup, inline chat, search bar, full page). Each visitor answers with their own AI account through the AI Wallet browser extension or the TensorPass app for iPhone and iPad (https://apps.apple.com/app/tensorpass/id6840627315), or signs in with OpenRouter or the TensorPass plan without either. On a site that passes its site key, the modules answer a visitor signed in to nothing with free answers when they are available, then invite them to sign in ([free answers](https://github.com/tensorpass/aiconnect#free-answers-need-the-site-key)).
 
 ```bash
 npm install @tensorpass/aiconnect @tensorpass/aiconnect-react
@@ -32,7 +32,7 @@ const client = new AiConnect({ siteKey: 'tpk_...' });
 | --- | --- |
 | `PartsProvider` | The words of the parts and the element they stand in. It takes `locale` (`en`, `fr`, `he`, `ar` or `zh`, English by default), `moduleMessages` with the words you replace, and `className`. |
 | `Composer` | The question box with its send and Stop buttons. `onSend` receives the question and its files. |
-| `TurnBody` | What a turn shows under its question: the tools as they run, the thinking line, the answer and your result cards. |
+| `TurnBody` | What a turn shows under its question: the tools as they run, the thinking line, the answer and your result cards. Its optional `failure` draws the words of a failure that ended the turn once its tools ran. |
 | `AnswerText`, `ToolActivityList` | The answer's Markdown and the list of tool calls, which `TurnBody` draws together. |
 | `useAttachments`, `DropZone`, `AttachButton`, `AttachmentChip`, `ComposerAttachments`, `QuestionAttachments`, `Lightbox` | The files of a question: the list `Composer` takes as `attachments`, the drop zone, the attach button, the chips and the images at full size. |
 

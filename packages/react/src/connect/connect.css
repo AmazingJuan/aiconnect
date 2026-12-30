@@ -1,6 +1,5 @@
-/* The view a visitor picks their AI in: a row for each AI, its mark at the start, and the step that says how to get
-   the AI Wallet extension for the AIs that go through it. In a conversation it sits on the invitation's ground
-   (webAccounts.css), and in the connect window on the card itself. */
+/* The view a visitor picks their AI in: a row for each AI, its mark at the start. In a conversation it sits on
+   the invitation's ground (webAccounts.css), and in the connect window on the card itself. */
 .aic-choices {
   display: grid;
   gap: 10px;
@@ -23,6 +22,7 @@
 
 .aic-choice {
   display: flex;
+  box-sizing: border-box;
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -38,6 +38,7 @@
   font-weight: 700;
   line-height: 1.25;
   text-align: start;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -101,71 +102,17 @@
   justify-self: center;
 }
 
-.aic-get {
+.aic-choice-after {
   display: grid;
-  justify-items: start;
-  gap: 10px;
-}
-
-.aic-get-title {
-  margin: 0;
-  color: var(--aic-ink);
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  outline: none;
-  text-wrap: balance;
-}
-
-.aic-get-text {
-  margin: 0;
+  justify-items: center;
+  gap: 4px;
   color: var(--aic-muted);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
+  text-align: center;
   text-wrap: pretty;
 }
 
-.aic-get-steps {
-  display: grid;
-  gap: 8px;
-  margin: 2px 0 4px;
-  padding: 0;
-  color: var(--aic-ink);
-  counter-reset: aic-get;
-  font-size: 14px;
-  line-height: 1.45;
-  list-style: none;
-}
-
-.aic-get-steps li {
-  display: flex;
-  gap: 10px;
+.aic-choice-after p {
   margin: 0;
-  counter-increment: aic-get;
-}
-
-.aic-get-steps li::before {
-  content: counter(aic-get);
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--aic-chip);
-  box-shadow: 0 0 0 1px var(--aic-border);
-  color: var(--aic-chip-ink);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.aic-get .aic-button {
-  justify-self: stretch;
-  margin: 0;
-}
-
-.aic-get .aic-text-button {
-  justify-self: center;
 }

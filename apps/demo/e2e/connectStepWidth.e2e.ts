@@ -1,8 +1,7 @@
-// The connection step a visitor without AI Wallet sees lines its buttons up: every AI's row has the same width, and in
-// the step of an AI that goes through the wallet, the links that get it, or the button that opens the TensorPass app
-// on Android, fill that width with their words in the middle. The test reads it in the popup, the side panel, the full
-// page mode, the inline chat and the search bar, in the five languages with Hebrew and Arabic from right to left, in
-// the connect window, on an iPhone browser that gets two links, on Android, and in the Web Components.
+// The rows a visitor without AI Wallet picks from line up: a row that signs in on the page, one that links to the
+// extension or to the app, and the one that opens the TensorPass app on Android start and end at the same edges. The
+// test reads them in the popup, the side panel, the full page mode, the inline chat and the search bar, in the five
+// languages with Hebrew and Arabic from right to left, in the connect window, on phones, and in the Web Components.
 
 import { devices, expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -45,54 +44,50 @@ const edges = (card: Locator, buttons: string) => card.evaluate((element, select
   });
 }, buttons);
 
-// Every row starts and ends where the first does, and the step of ChatGPT keeps that column for its buttons.
-async function expectOneColumn(card: Locator, buttons: number) {
+// Every row starts and ends where the first does, and ChatGPT's is a link, or a button where the page opens the app.
+async function expectOneColumn(card: Locator, tag = 'A') {
   await expect(card.locator('.aic-choice')).toHaveCount(3);
   const [column, ...rows] = await edges(card, '.aic-choice');
   expect(rows).toEqual([column, column]);
-  await card.locator('[data-provider="chatgpt"]').click();
-  const step = card.locator('.aic-get .aic-button');
-  await expect(step).toHaveCount(buttons);
-  expect(await edges(card, '.aic-get .aic-button')).toEqual(Array(buttons).fill(column));
-  for (const button of await step.all()) {
-    await expect(button).toHaveCSS('justify-content', 'center');
-  }
+  const chatGpt = card.locator('[data-provider="chatgpt"]');
+  expect(await chatGpt.evaluate((element) => element.tagName)).toBe(tag);
+  await expect(chatGpt).toHaveCSS('text-decoration-line', 'none');
 }
 
 test.describe('on a computer', () => {
   test.use({ viewport: COMPUTER });
 
   for (const form of ['popup', 'panel', 'page', 'inline', 'search'] as const) {
-    test(`${form}: the step's buttons fill the width of the rows`, async ({ page }) => {
+    test(`${form}: the rows line up`, async ({ page }) => {
       const card = await openStep(page, form);
-      await expectOneColumn(card, 2);
+      await expectOneColumn(card);
     });
   }
 
   for (const lang of LANGUAGES) {
-    test(`${lang}: the panel's buttons line up, and so does the step shown for a question`, async ({ page }) => {
+    test(`${lang}: the panel's rows line up, and so do the ones shown for a question`, async ({ page }) => {
       const card = await openStep(page, 'panel', lang);
-      await expectOneColumn(card, 2);
+      await expectOneColumn(card);
       await page.locator('.aic-field-input').fill('A calm book');
       await page.keyboard.press('Enter');
       const asked = page.locator('.aic-panel .aic-turn .aic-invite');
       await expect(asked).toBeVisible();
-      await expectOneColumn(asked, 2);
+      await expectOneColumn(asked);
     });
   }
 
-  test('the connect window keeps its buttons as wide as the rows', async ({ page }) => {
+  test('the rows of the connect window line up', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Connect your AI' }).click();
     const dialog = page.getByRole('dialog', { name: 'Connect your AI' });
-    await expectOneColumn(dialog.locator('.aic-choices'), 2);
+    await expectOneColumn(dialog.locator('.aic-choices'));
   });
 
-  test('the Web Components line the buttons up in their shadow root', async ({ page }) => {
+  test('the Web Components line the rows up in their shadow root', async ({ page }) => {
     await page.goto('/elements.html');
     const card = page.locator('aiconnect-chat[variant="inline"] .aic-invite');
     await expect(card).toBeVisible();
-    await expectOneColumn(card, 2);
+    await expectOneColumn(card);
   });
 });
 
@@ -100,13 +95,8 @@ test.describe('in Chrome on an iPhone', () => {
   test.use(phone(devices['iPhone 15'], CHROME_IOS));
 
   for (const lang of ['en', 'he']) {
-    test(`${lang}: Open in Safari and Open in TensorPass stand one under the other at the rows' width`, async ({
-      page,
-    }) => {
-      const card = await openStep(page, 'inline', lang);
-      await expectOneColumn(card, 2);
-      const [safari, app] = await card.locator('.aic-get .aic-button').all();
-      expect((await app.boundingBox())!.y).toBeGreaterThan((await safari.boundingBox())!.y);
+    test(`${lang}: the rows line up`, async ({ page }) => {
+      await expectOneColumn(await openStep(page, 'inline', lang));
     });
   }
 });
@@ -114,9 +104,7 @@ test.describe('in Chrome on an iPhone', () => {
 test.describe('in Chrome on Android', () => {
   test.use(phone(devices['Pixel 7']));
 
-  test('Use TensorPass fills the width of the rows', async ({ page }) => {
-    const card = await openStep(page, 'panel');
-    await expectOneColumn(card, 1);
-    await expect(card.locator('.aic-get .aic-button')).toHaveText('Use TensorPass');
+  test('the rows line up', async ({ page }) => {
+    await expectOneColumn(await openStep(page, 'panel'), 'BUTTON');
   });
 });

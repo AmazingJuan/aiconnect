@@ -1,4 +1,4 @@
-// Chrome on Android without the wallet, end to end: Use TensorPass hands the tab's session to the TensorPass app
+// Chrome on Android without the wallet, end to end: ChatGPT's row hands the tab's session to the TensorPass app
 // through an intent address, the app (played in Node, playedTensorPassApp.ts) listens on the loopback and opens its
 // landing, the site's home page with a one time code, in another page of the browser as its Custom Tab; that page
 // returns to the page the visitor started on, which proves the code and gives the app the site's origin binding.
@@ -8,8 +8,8 @@
 // greets every page, is passed over for the app on the next port. An app that declares the liveness events and then
 // stops answering fails the chat in 10 seconds with the phone's words, and one that thinks for 3 minutes with its
 // keepalives keeps its answer, with the page's clock moved on by Playwright. After Block on Chrome's prompt to
-// access apps on the device, played through the Permissions API, the step tells the visitor how to allow the site
-// and offers Use TensorPass again once they do. Chrome on Android is emulated in Chromium from Playwright's device
+// access apps on the device, played through the Permissions API, the row tells the visitor how to allow the site
+// and opens the app again once they do. Chrome on Android is emulated in Chromium from Playwright's device
 // list.
 
 import { devices, expect, test } from '@playwright/test';
@@ -66,15 +66,13 @@ function playOf(halfway: Promise<void>) {
   };
 }
 
-test('the connect window offers Use TensorPass as a button, with no link', async ({ page }) => {
+test('ChatGPT\'s row in the connect window opens the TensorPass app at once', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Connect your AI' }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect your AI' });
-  await dialog.getByRole('button', { name: 'Continue with ChatGPT' }).click();
-  await expect(dialog.getByText('ChatGPT connects through the TensorPass app')).toBeVisible();
-  await expect(dialog.getByText('This site answers through the TensorPass app on this phone, with your AI accounts.'))
-    .toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Use TensorPass' })).toBeVisible();
+  const row = dialog.getByRole('button', { name: 'Continue with ChatGPT' });
+  await expect(row.locator('.aic-choice-tag')).toHaveText('App');
+  expect(await handOverAddress(page, () => row.click())).toMatch(/^intent:/);
   await expect(dialog.getByRole('link')).toHaveCount(0);
 });
 
@@ -94,28 +92,27 @@ async function playLoopbackAccess(page: Page, state: string): Promise<void> {
   }, state);
 }
 
-test('after Block the module tells how to allow the site, and offers Use TensorPass once it is allowed',
+test('after Block the row tells how to allow the site, and opens the app once it is allowed',
   async ({ page }) => {
     await playLoopbackAccess(page, 'denied');
     await page.goto(PAGE);
-    await page.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+    const row = page.getByRole('button', { name: 'Continue with ChatGPT' });
+    await row.click();
     await expect(page.getByText('Allow this site to reach the TensorPass app')).toBeVisible();
     await expect(page.getByText('Site controls, then Permissions, and allow Apps on device', { exact: false }))
       .toBeVisible();
-    await expect(page.getByRole('button', { name: 'Use TensorPass' })).toHaveCount(0);
     await page.evaluate(() => (window as unknown as { playedLoopback: { change: (state: string) => void } })
       .playedLoopback.change('granted'));
-    await expect(page.getByRole('button', { name: 'Use TensorPass' })).toBeVisible();
     await expect(page.getByText('Allow this site to reach the TensorPass app')).toHaveCount(0);
+    expect(await handOverAddress(page, () => row.click())).toMatch(/^intent:/);
   });
 
-test('before Chrome asked, the connect window says to tap Allow under Use TensorPass', async ({ page }) => {
+test('before Chrome asked, the connect window says to tap Allow under the rows', async ({ page }) => {
   await playLoopbackAccess(page, 'prompt');
   await page.goto('/');
   await page.getByRole('button', { name: 'Connect your AI' }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect your AI' });
   await dialog.getByRole('button', { name: 'Continue with ChatGPT' }).click();
-  await expect(dialog.getByRole('button', { name: 'Use TensorPass' })).toBeVisible();
   await expect(dialog.getByText('When the browser asks to let this site access other apps and services on this '
     + 'device, tap Allow.')).toBeVisible();
 });
@@ -137,12 +134,12 @@ function thinkerOf(thought: Promise<void>): RequestPlay {
   };
 }
 
-// The app of the hand over Use TensorPass makes on the page, with `options`, and the function that lets the chat
+// The app of the hand over ChatGPT's row makes on the page, with `options`, and the function that lets the chat
 // go on: its second half, or with `thinks` its whole answer.
 async function handOverToPlayedApp(page: Page, options: PlayedOptions = {}, thinks = false) {
   await page.goto(PAGE);
-  await page.getByRole('button', { name: 'Continue with ChatGPT' }).click();
-  const address = await handOverAddress(page, () => page.getByRole('button', { name: 'Use TensorPass' }).click());
+  const address = await handOverAddress(page,
+    () => page.getByRole('button', { name: 'Continue with ChatGPT' }).click());
   const handOver = handOverOf(address);
   expect(handOver.url).toBe(PAGE);
   expect(Buffer.from(handOver.session, 'base64url')).toHaveLength(16);
@@ -201,7 +198,7 @@ async function land(page: Page, app: PlayedTensorPassApp): Promise<void> {
   app.received.splice(0);
 }
 
-test('Use TensorPass hands over to the app, and the answer streams over the local connection', async ({ page }) => {
+test('ChatGPT\'s row hands over to the app, and the answer streams over the local connection', async ({ page }) => {
   const { handOver, app, release } = await handOverToPlayedApp(page);
   expect(Buffer.from(handOver.binding ?? '', 'base64url')).toHaveLength(16);
   expect(app.landing).toMatch(new RegExp(`^${ORIGIN}/#tensorpass-bind=${handOver.session}\\.`));
@@ -229,9 +226,8 @@ test('Use TensorPass hands over to the app, and the answer streams over the loca
 
     const other = await page.context().newPage();
     await other.goto(PAGE);
-    await other.getByRole('button', { name: 'Continue with ChatGPT' }).click();
     const again = handOverOf(await handOverAddress(other,
-      () => other.getByRole('button', { name: 'Use TensorPass' }).click()));
+      () => other.getByRole('button', { name: 'Continue with ChatGPT' }).click()));
     expect(again.binding).toBe([...app.bindings.keys()][0]);
     expect(new PlayedTensorPassApp(again, playOf(Promise.resolve()), { bindings: app.bindings }).landing).toBeNull();
   } finally {

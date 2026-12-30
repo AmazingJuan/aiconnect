@@ -33,7 +33,7 @@ async function openModule(page: Page, form: Form, tap = false) {
 async function expectStepInView(module: Locator, buttons: string[]) {
   const log = (await module.locator('.aic-log').boundingBox())!;
   for (const name of buttons) {
-    const button = (await module.getByRole('button', { name }).boundingBox())!;
+    const button = (await module.locator('.aic-choice', { hasText: name }).boundingBox())!;
     expect(button.y, name).toBeGreaterThanOrEqual(log.y);
     expect(button.y + button.height, name).toBeLessThanOrEqual(log.y + log.height);
   }

@@ -1,12 +1,11 @@
 // The view a visitor picks their AI in. In a browser without AI Wallet, OpenRouter signs in on the page and ChatGPT
-// opens the step that says what the extension is and how to add it, whose reload brings the waiting question back as a
+// goes straight to the extension's page in a new tab, and the page's reload brings the waiting question back as a
 // draft. With the wallet on the page, a row opens the wallet on the AI picked. The free answers' invitation and the
 // site's cards come once the answer ended, and a used up credit shows without the red of a failure.
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-const step = (page: Page) => page.locator('.aic-get');
 const row = (page: Page, id: string) => page.locator(`.aic-choice[data-provider="${id}"]`);
 
 // A wallet in the page that this site has not connected yet. It keeps what the page asks it for.
@@ -43,29 +42,27 @@ test('without the wallet, the AIs that need the extension say so, and the others
   await expect(row(page, 'mistral-key')).toBeVisible();
 });
 
-test('ChatGPT opens the step that explains the extension, and Back returns to its row', async ({ page }) => {
+test('ChatGPT goes straight to the extension\'s page, and the rows stay with the line on the reload', async ({
+  page, context,
+}) => {
+  await context.route(/chromewebstore|tensorpass\.app\/wallet/, (route) => route.fulfill({ body: 'The extension' }));
   await page.goto('/?module=inline');
-  await row(page, 'chatgpt').click();
-  const title = step(page).getByText('ChatGPT connects through AI Wallet');
-  await expect(title).toBeFocused();
-  await expect(step(page).getByRole('listitem')).toHaveText([
-    'Add AI Wallet to your browser.', 'Open AI Wallet and sign in to ChatGPT.', 'Come back here and reload this page.',
-  ]);
-  const install = step(page).getByRole('link', { name: 'Add the extension to Chrome' });
-  await expect(install).toHaveAttribute('target', '_blank');
-  await expect(install).toHaveAttribute('href', /chromewebstore|tensorpass\.app\/wallet/);
-  await step(page).getByRole('button', { name: 'Back' }).click();
-  await expect(row(page, 'chatgpt')).toBeFocused();
+  await expect(page.getByText('After you add the extension, reload this page.')).toHaveCount(0);
+  const [store] = await Promise.all([context.waitForEvent('page'), row(page, 'chatgpt').click()]);
+  await expect(store).toHaveURL(/chromewebstore|tensorpass\.app\/wallet/);
+  await expect(page.locator('.aic-choice')).toHaveCount(3);
+  await expect(page.getByRole('status').getByText('After you add the extension, reload this page.')).toBeVisible();
 });
 
-test('the reload after the installation brings the waiting question back once', async ({ page }) => {
+test('the reload after the installation brings the waiting question back once', async ({ page, context }) => {
+  await context.route(/chromewebstore|tensorpass\.app\/wallet/, (route) => route.fulfill({ body: 'The extension' }));
   await page.goto('/?module=inline');
   const field = page.getByRole('textbox', { name: 'Ask a question' });
   await field.fill('A calm book');
   await field.press('Enter');
   await row(page, 'claude').click();
-  await step(page).getByRole('button', { name: 'I added it, reload this page' }).click();
-  await expect(step(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reload the page' }).click();
+  await expect(page.getByRole('button', { name: 'Reload the page' })).toHaveCount(0);
   await expect(field).toHaveValue('A calm book');
   await page.reload();
   await expect(field).toHaveValue('');
