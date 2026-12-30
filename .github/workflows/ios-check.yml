@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   safari:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -16,8 +16,8 @@ jobs:
           - { variant: pr, repo: AmazingJuan/aiconnect, ref: 7bdd2d02fe86ab528b03e59c6d82832b50ec6e32 }
           - { variant: fix, repo: AmazingJuan/aiconnect, ref: tmp/ios-check }
     env:
-      IOS: '27.2'
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      IOS: '26.5'
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { path: tools, persist-credentials: false }
@@ -27,7 +27,7 @@ jobs:
         with: { node-version: 26 }
       - name: Boot the simulator
         run: |
-          UDID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const k=Object.keys(d).find(k=>k.endsWith('iOS-27-2'));console.log(d[k].find(x=>x.name==='iPhone 17').udid)")
+          UDID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const k=Object.keys(d).find(k=>k.endsWith('iOS-26-5'));console.log(d[k].find(x=>x.name==='iPhone 17').udid)")
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcrun simctl boot "$UDID"
