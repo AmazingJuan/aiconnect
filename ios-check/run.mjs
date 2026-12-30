@@ -64,7 +64,7 @@ const tapBox = async () => {
 try {
   await d.switchContext('NATIVE_APP');
   await d.setOrientation('LANDSCAPE');
-  for (const [form, round] of [1, 2, 3].flatMap((n) => [['popup', n], ['panel', n]])) {
+  for (const [form, round] of [1, 2, 3, 4].flatMap((n) => [['popup', n], ['panel', n]])) {
     const opener = form === 'popup' ? '.aic-fab' : '.aic-launcher';
     const label = `${form}-${round}`;
     try {
@@ -79,6 +79,7 @@ try {
       let opened = 0;
       for (let i = 1; i <= 4 && !opened; i += 1) { await tapBox(); if (await d.isKeyboardShown()) opened = i; }
       say(`${label} typing`, { opened, ...await web(STATE) });
+      await picture(`${label}-typing`); await wait(1000); say(`${label} still typing`, await web(STATE));
       const button = await closeKeyboard(); await wait(1500);
       const closed = !await d.isKeyboardShown();
       say(`${label} closed`, { button, closed, ...await web(STATE) }); await picture(`${label}-closed`);
