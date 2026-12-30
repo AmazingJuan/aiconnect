@@ -56,52 +56,41 @@ const closeKeyboard = async () => {
 };
 
 const results = [];
+// Where the visitor sees the box: the page starts 62 points from the left, and ends at the bottom of the 402 points.
+const tapBox = async () => {
+  const { box: [x, y, w, h], h: shown } = await web(STATE);
+  await tapAt(62 + x + w / 3, 402 - shown + y + h / 2);
+};
 try {
   await d.switchContext('NATIVE_APP');
-  for (const [form, start] of [['popup', 'turned'], ['panel', 'turned'], ['popup', 'sideways']]) {
+  await d.setOrientation('LANDSCAPE');
+  for (const [form, round] of [1, 2, 3].flatMap((n) => [['popup', n], ['panel', n]])) {
     const opener = form === 'popup' ? '.aic-fab' : '.aic-launcher';
-    const label = `${form}-${start}`;
+    const label = `${form}-${round}`;
     try {
-      await d.setOrientation(start === 'turned' ? 'PORTRAIT' : 'LANDSCAPE'); await wait(1500);
-      await web(`location.href = 'http://localhost:4605/?module=${form}'; return 1;`);
-      for (let i = 0; i < 30; i += 1) { await wait(2000); if (await web(`return !!document.querySelector('${opener}') && document.readyState === 'complete';`).catch(() => false)) break; }
-      await wait(1500);
-      if (start === 'turned') { await d.setOrientation('LANDSCAPE'); await wait(2500); }
+      await web(`location.href = 'http://localhost:4605/?module=${form}&round=${round}'; return 1;`);
+      for (let i = 0; i < 30; i += 1) { await wait(1500); if (await web(`return location.search.endsWith('round=${round}') && !!document.querySelector('${opener}') && document.readyState === 'complete';`).catch(() => false)) break; }
+      await wait(1000);
       await web(`window.__taps = []; for (const t of ['touchstart', 'click']) addEventListener(t, (e) => { const p = e.touches ? e.touches[0] : e;
-        window.__taps.push(t + ' ' + e.target.tagName + '.' + String(e.target.className.baseVal ?? e.target.className).slice(0, 40) + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY)); }, true); return 1;`);
-      const loaded = await web(STATE); say(`${label} loaded`, loaded);
-      if (start === 'turned' && Number(loaded.zoom) >= 1 && loaded.scrollW > loaded.client) {
-        await d.execute('mobile: pinch', { scale: 0.4, velocity: -1.5 }); await wait(2000);
-        say(`${label} pinched out`, await web(STATE));
-      }
-      await web(`document.querySelector('${opener}').click(); return 1;`);
-      await wait(2500);
-      say(`${label} open`, await web(STATE)); await picture(`${label}-open`);
-      let r = await boxRect(); say(`${label} box on screen`, { r });
-      await tapAt(r.x + r.width / 3, r.y + r.height / 2);
-      const first = await d.isKeyboardShown();
-      say(`${label} first tap`, { keyboard: first, ...await web(STATE) }); await picture(`${label}-typing`);
+        window.__taps.push(t + ' ' + e.target.tagName + '.' + String(e.target.className.baseVal ?? e.target.className).slice(0, 40) + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY)); }, true);
+        document.querySelector('${opener}').click(); return 1;`);
+      await wait(2000);
+      say(`${label} open`, await web(STATE));
+      let opened = 0;
+      for (let i = 1; i <= 4 && !opened; i += 1) { await tapBox(); if (await d.isKeyboardShown()) opened = i; }
+      say(`${label} typing`, { opened, ...await web(STATE) });
       const button = await closeKeyboard(); await wait(1500);
       const closed = !await d.isKeyboardShown();
       say(`${label} closed`, { button, closed, ...await web(STATE) }); await picture(`${label}-closed`);
       const again = [];
-      for (let i = 0; i < 5 && closed; i += 1) {
-        r = await boxRect(); await tapAt(r.x + r.width / 3, r.y + r.height / 2);
-        const keyboard = await d.isKeyboardShown(); again.push(keyboard);
-        say(`${label} tap ${i + 1} after closing`, { keyboard, r, ...await web(STATE) });
-        if (keyboard) break;
+      for (let i = 0; i < 4 && opened && closed; i += 1) {
+        await tapBox(); again.push(await d.isKeyboardShown());
+        say(`${label} tap ${i + 1} after closing`, { keyboard: again.at(-1), ...await web(STATE) });
+        if (again.at(-1)) break;
       }
-      await picture(`${label}-after`);
-      if (closed && !again.at(-1)) {
-        await d.execute('mobile: pinch', { scale: 0.4, velocity: -1.5 }); await wait(2000);
-        say(`${label} zoomed out by hand`, await web(STATE));
-        r = await boxRect(); await tapAt(r.x + r.width / 3, r.y + r.height / 2);
-        again.push(`after pinch: ${await d.isKeyboardShown()}`); say(`${label} tap after the pinch`, await web(STATE));
-      }
-      results.push({ variant, form, start, first, closed, again });
+      results.push({ variant, form, round, opened, closed, again });
     } catch (error) {
-      results.push({ variant, form, start, error: String(error.message).slice(0, 400) }); await picture(`${label}-error`).catch(() => {});
-      writeFileSync(`out/${variant}-${label}-source.xml`, await d.getPageSource().catch(() => ''));
+      results.push({ variant, form, round, error: String(error.message).slice(0, 300) }); await picture(`${label}-error`).catch(() => {});
     }
   }
 } finally {

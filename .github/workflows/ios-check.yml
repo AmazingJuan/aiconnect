@@ -14,6 +14,7 @@ jobs:
         include:
           - { variant: main, repo: tensorpass/aiconnect, ref: e87f5953b39f130eb02971cff33c6d9eaf55f22d }
           - { variant: pr, repo: AmazingJuan/aiconnect, ref: 7bdd2d02fe86ab528b03e59c6d82832b50ec6e32 }
+          - { variant: package, repo: AmazingJuan/aiconnect, ref: 7bdd2d02fe86ab528b03e59c6d82832b50ec6e32 }
           - { variant: fix, repo: AmazingJuan/aiconnect, ref: tmp/ios-check }
     env:
       IOS: '26.5'
@@ -31,6 +32,9 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcrun simctl boot "$UDID"
+      - if: matrix.variant == 'package'
+        working-directory: app
+        run: git apply ../tools/ios-check/package.patch
       - name: Build the demo
         working-directory: app
         run: npm ci && npm run build

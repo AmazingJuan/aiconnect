@@ -1,0 +1,77 @@
+diff --git a/packages/react/src/modules/pageLock.ts b/packages/react/src/modules/pageLock.ts
+index ed4a183..92097e3 100644
+--- a/packages/react/src/modules/pageLock.ts
++++ b/packages/react/src/modules/pageLock.ts
+@@ -14,6 +14,13 @@ export interface LockableStyle {
+   overscrollBehavior: string;
+ }
+ 
++// The body's inline style the lock sets and gives back. A page wider than the screen is cut at the screen's edge while
++// the module covers it: Safari on an iPhone scrolls a wider page when the keyboard opens, however held, and then takes
++// the taps as far from the finger as the page had moved.
++export interface LockableBody {
++  overflowX: string;
++}
++
+ // The window whose scroll the lock holds.
+ export interface ScrollingView {
+   scrollX: number;
+@@ -42,6 +49,7 @@ type HoldingDocument = { [PAGE_HOLD]?: PageHold };
+ export interface LockablePage {
+   document: object;
+   style: LockableStyle;
++  body?: LockableBody;
+   view: ScrollingView;
+ }
+ 
+@@ -50,8 +58,9 @@ export interface LockablePage {
+ // browser makes meanwhile, such as a site's scrollBy or a pan towards a focused field, is put back at
+ // once, since hidden overflow leaves those possible. The release gives back the inline values the
+ // site had set and the visitor's scroll position.
+-function holdPage(style: LockableStyle, view: ScrollingView): () => void {
++function holdPage(style: LockableStyle, view: ScrollingView, body?: LockableBody): () => void {
+   const previous = { overflow: style.overflow, overscrollBehavior: style.overscrollBehavior };
++  const previousOverflowX = body?.overflowX ?? '';
+   const { scrollX, scrollY } = view;
+   // Instant, so a site's smooth scrolling never shows the page sliding back.
+   const hold = () => {
+@@ -61,20 +70,26 @@ function holdPage(style: LockableStyle, view: ScrollingView): () => void {
+   };
+   style.overflow = 'hidden';
+   style.overscrollBehavior = 'none';
++  if (body) {
++    body.overflowX = 'clip';
++  }
+   view.addEventListener('scroll', hold);
+   return () => {
+     view.removeEventListener('scroll', hold);
+     style.overflow = previous.overflow;
+     style.overscrollBehavior = previous.overscrollBehavior;
++    if (body) {
++      body.overflowX = previousOverflowX;
++    }
+     hold();
+   };
+ }
+ 
+ // One module's lock on the page. The first lock of the document holds the page, the others count themselves
+ // in, and the last release, in whatever order the modules close, gives the page back as the first lock found it.
+-export function lockPageScroll({ document, style, view }: LockablePage): () => void {
++export function lockPageScroll({ document, style, body, view }: LockablePage): () => void {
+   const owner = document as HoldingDocument;
+-  const held = owner[PAGE_HOLD] ?? { holders: 0, release: holdPage(style, view) };
++  const held = owner[PAGE_HOLD] ?? { holders: 0, release: holdPage(style, view, body) };
+   owner[PAGE_HOLD] = held;
+   held.holders += 1;
+   return () => {
+@@ -91,7 +106,9 @@ export function useScrollLock(enabled: boolean) {
+     if (!enabled) {
+       return undefined;
+     }
+-    return lockPageScroll({ document, style: document.documentElement.style, view: window });
++    return lockPageScroll({
++      document, style: document.documentElement.style, body: document.body.style, view: window,
++    });
+   }, [enabled]);
+ }
+ 
