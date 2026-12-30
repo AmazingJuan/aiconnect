@@ -132,6 +132,21 @@ test.describe('on a touch screen', () => {
   }
 });
 
+// Safari on an iPhone zooms a page wider than the screen out, and back in once the visitor writes. An iPhone held
+// sideways gives the page 734 to 756 pixels, since Safari keeps it clear of the camera.
+test.describe('in the width Safari leaves beside the camera', () => {
+  for (const width of [734, 756]) {
+    test(`the demo's page is no wider than ${width} pixels`, async ({ page }) => {
+      await page.setViewportSize({ width, height: SCREEN.height });
+      for (const form of ['panel', 'popup', 'inline', 'page']) {
+        await page.goto(`/?module=${form}`);
+        await expect(page.locator('.shelf')).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), form).toBe(width);
+      }
+    });
+  }
+});
+
 test.describe('in a window on a computer', () => {
   test.use({ viewport: SCREEN });
 
