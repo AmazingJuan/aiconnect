@@ -30,7 +30,7 @@ const web = async (code) => {
 };
 const STATE = `const v = visualViewport, b = document.querySelector('.aic-field-input'), r = b && b.getBoundingClientRect();
   const taps = window.__taps || []; window.__taps = [];
-  return { scale: +v.scale.toFixed(3), w: Math.round(v.width), h: Math.round(v.height), top: Math.round(v.offsetTop),
+  return { zoom: String(v.scale), w: Math.round(v.width), h: Math.round(v.height), top: Math.round(v.offsetTop),
     left: Math.round(v.offsetLeft), pageTop: Math.round(v.pageTop), scrollY: Math.round(scrollY), scrollX: Math.round(scrollX),
     client: document.documentElement.clientWidth, scrollW: document.documentElement.scrollWidth,
     box: r && [r.x, r.y, r.width, r.height].map(Math.round), focused: document.activeElement === b, taps };`;
@@ -58,36 +58,50 @@ const closeKeyboard = async () => {
 const results = [];
 try {
   await d.switchContext('NATIVE_APP');
-  await d.setOrientation('LANDSCAPE');
-  for (const form of ['popup', 'panel']) {
+  for (const [form, start] of [['popup', 'turned'], ['panel', 'turned'], ['popup', 'sideways']]) {
+    const opener = form === 'popup' ? '.aic-fab' : '.aic-launcher';
+    const label = `${form}-${start}`;
     try {
+      await d.setOrientation(start === 'turned' ? 'PORTRAIT' : 'LANDSCAPE'); await wait(1500);
       await web(`location.href = 'http://localhost:4605/?module=${form}'; return 1;`);
-      await wait(7000);
+      for (let i = 0; i < 30; i += 1) { await wait(2000); if (await web(`return !!document.querySelector('${opener}') && document.readyState === 'complete';`).catch(() => false)) break; }
+      await wait(1500);
+      if (start === 'turned') { await d.setOrientation('LANDSCAPE'); await wait(2500); }
       await web(`window.__taps = []; for (const t of ['touchstart', 'click']) addEventListener(t, (e) => { const p = e.touches ? e.touches[0] : e;
         window.__taps.push(t + ' ' + e.target.tagName + '.' + String(e.target.className.baseVal ?? e.target.className).slice(0, 40) + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY)); }, true); return 1;`);
-      say(`${form} loaded`, await web(STATE));
-      await web(`document.querySelector('${form === 'popup' ? '.aic-fab' : '.aic-launcher'}').click(); return 1;`);
+      const loaded = await web(STATE); say(`${label} loaded`, loaded);
+      if (start === 'turned' && Number(loaded.zoom) >= 1 && loaded.scrollW > loaded.client) {
+        await d.execute('mobile: pinch', { scale: 0.4, velocity: -1.5 }); await wait(2000);
+        say(`${label} pinched out`, await web(STATE));
+      }
+      await web(`document.querySelector('${opener}').click(); return 1;`);
       await wait(2500);
-      say(`${form} open`, await web(STATE)); await picture(`${form}-open`);
-      let r = await boxRect(); say(`${form} box on screen`, { r });
+      say(`${label} open`, await web(STATE)); await picture(`${label}-open`);
+      let r = await boxRect(); say(`${label} box on screen`, { r });
       await tapAt(r.x + r.width / 3, r.y + r.height / 2);
       const first = await d.isKeyboardShown();
-      say(`${form} first tap`, { keyboard: first, ...await web(STATE) }); await picture(`${form}-typing`);
+      say(`${label} first tap`, { keyboard: first, ...await web(STATE) }); await picture(`${label}-typing`);
       const button = await closeKeyboard(); await wait(1500);
       const closed = !await d.isKeyboardShown();
-      say(`${form} closed`, { button, closed, ...await web(STATE) }); await picture(`${form}-closed`);
+      say(`${label} closed`, { button, closed, ...await web(STATE) }); await picture(`${label}-closed`);
       const again = [];
       for (let i = 0; i < 5 && closed; i += 1) {
         r = await boxRect(); await tapAt(r.x + r.width / 3, r.y + r.height / 2);
         const keyboard = await d.isKeyboardShown(); again.push(keyboard);
-        say(`${form} tap ${i + 1} after closing`, { keyboard, r, ...await web(STATE) });
+        say(`${label} tap ${i + 1} after closing`, { keyboard, r, ...await web(STATE) });
         if (keyboard) break;
       }
-      await picture(`${form}-after`);
-      results.push({ variant, form, first, closed, again });
+      await picture(`${label}-after`);
+      if (closed && !again.at(-1)) {
+        await d.execute('mobile: pinch', { scale: 0.4, velocity: -1.5 }); await wait(2000);
+        say(`${label} zoomed out by hand`, await web(STATE));
+        r = await boxRect(); await tapAt(r.x + r.width / 3, r.y + r.height / 2);
+        again.push(`after pinch: ${await d.isKeyboardShown()}`); say(`${label} tap after the pinch`, await web(STATE));
+      }
+      results.push({ variant, form, start, first, closed, again });
     } catch (error) {
-      results.push({ variant, form, error: String(error.message).slice(0, 400) }); await picture(`${form}-error`).catch(() => {});
-      writeFileSync(`out/${variant}-${form}-source.xml`, await d.getPageSource().catch(() => ''));
+      results.push({ variant, form, start, error: String(error.message).slice(0, 400) }); await picture(`${label}-error`).catch(() => {});
+      writeFileSync(`out/${variant}-${label}-source.xml`, await d.getPageSource().catch(() => ''));
     }
   }
 } finally {
