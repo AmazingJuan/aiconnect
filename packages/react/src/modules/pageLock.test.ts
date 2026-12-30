@@ -30,9 +30,10 @@ function view(scrollX: number, scrollY: number) {
   return window;
 }
 
-// A page of its own for each test: the document that keeps the shared hold, the root's inline style and the window.
-function page(overflow: string, overscrollBehavior: string, window = view(0, 0)) {
-  return { document: {}, style: { overflow, overscrollBehavior }, view: window };
+// A page of its own for each test: the document that keeps the shared hold, the inline styles of the root and the
+// body, and the window.
+function page(overflow: string, overscrollBehavior: string, window = view(0, 0), overflowX = '') {
+  return { document: {}, style: { overflow, overscrollBehavior }, body: { overflowX }, view: window };
 }
 
 test('the lock holds the page and gives back the values the site had set', () => {
@@ -42,6 +43,19 @@ test('the lock holds the page and gives back the values the site had set', () =>
   release();
   assert.deepEqual(held.style, { overflow: 'clip', overscrollBehavior: 'auto' });
 });
+
+for (const overflowX of ['', 'auto']) {
+  test(`a page wider than the screen is cut at its edge while held, and gets "${overflowX}" back`, () => {
+    const held = page('', '', view(0, 0), overflowX);
+    const first = lockPageScroll(held);
+    const second = lockPageScroll(held);
+    assert.equal(held.body.overflowX, 'clip');
+    first();
+    assert.equal(held.body.overflowX, 'clip');
+    second();
+    assert.equal(held.body.overflowX, overflowX);
+  });
+}
 
 test('the release leaves an inline style the site never set empty', () => {
   const held = page('', '');

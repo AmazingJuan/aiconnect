@@ -78,6 +78,22 @@ test.describe('on a touch screen', () => {
       expect(await pageIsHeld(page)).toBe(false);
     });
 
+    // Safari on an iPhone scrolls a page wider than the screen under the form once the keyboard opens, and then takes
+    // the taps as far from the finger as the page had moved.
+    test(`the ${each.form} cuts a page wider than the screen at its edge until it closes`, async ({ page }) => {
+      const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth);
+      await page.goto(`/?module=${each.form}`);
+      await page.addStyleTag({ content: '.shelf { width: 1000px; }' });
+      const wide = await pageWidth();
+      expect(wide).toBeGreaterThan(SCREEN.width);
+      await page.locator(each.opener).evaluate((opener: HTMLElement) => opener.click());
+      await expect(page.locator(each.layer)).toBeVisible();
+      expect(await pageWidth()).toBe(SCREEN.width);
+      await page.locator(each.layer).getByRole('button', { name: 'Close' }).click();
+      await expect(page.locator(each.layer)).toBeHidden();
+      expect(await pageWidth()).toBe(wide);
+    });
+
     for (const keyboard of KEYBOARDS) {
       test(`the question box of the ${each.form} stays in the ${keyboard.height} pixels over the keyboard`, async ({
         page,
@@ -129,6 +145,21 @@ test.describe('on a touch screen', () => {
         }
       });
     }
+  }
+});
+
+// Safari on an iPhone zooms a page wider than the screen out, and back in once the visitor writes. An iPhone held
+// sideways gives the page 734 to 756 pixels, since Safari keeps it clear of the camera.
+test.describe('in the width Safari leaves beside the camera', () => {
+  for (const width of [734, 756]) {
+    test(`the demo's page is no wider than ${width} pixels`, async ({ page }) => {
+      await page.setViewportSize({ width, height: SCREEN.height });
+      for (const form of ['panel', 'popup', 'inline', 'page']) {
+        await page.goto(`/?module=${form}`);
+        await expect(page.locator('.shelf')).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), form).toBe(width);
+      }
+    });
   }
 });
 
