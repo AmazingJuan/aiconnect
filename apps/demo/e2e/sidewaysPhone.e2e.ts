@@ -1,8 +1,9 @@
 // The side panel and the popup on a phone held sideways, on a touch screen of 874 x 338 pixels (#953). They take the
 // whole screen there and hold the page behind, as on an upright phone, so the conversation keeps room for an answer.
-// A computer's window of the same size keeps the page usable beside them. The keyboard leaves about 110 pixels there,
-// which the question box takes, whole and with every line in reach, until the keyboard closes. Chromium's emulation
-// has no keyboard, so a stand-in for the visual viewport shrinks as the keyboard of a phone shrinks it.
+// A computer's window of the same size keeps the page usable beside them. The keyboard leaves 50 to 110 pixels
+// there, which the question box takes, whole and with every line in reach, until the keyboard closes. Chromium's
+// emulation has no keyboard, so a stand-in for the visual viewport shrinks as the keyboard of a phone shrinks it.
+// No real iPhone runs these tests.
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -25,11 +26,18 @@ async function openForm(page: Page, { form, opener, layer }: Form) {
     .filter(({ effect }) => effect?.getComputedTiming().iterations !== Infinity).map(({ finished }) => finished)));
 }
 
-// The visual viewport of a phone, which the test shrinks and moves as the keyboard opens and closes.
+// The visual viewport of a phone, which the test shrinks and moves as the keyboard opens and closes. As in Safari on
+// an iPhone, the offset of a closed keyboard stays until the page scrolls.
 async function addKeyboard(page: Page) {
   await page.addInitScript(({ height }) => {
     const viewport = Object.assign(new EventTarget(), { height, offsetTop: 0, scale: 1 });
     Object.defineProperty(window, 'visualViewport', { value: viewport });
+    window.addEventListener('scroll', () => {
+      if (viewport.height === height && viewport.offsetTop !== 0) {
+        viewport.offsetTop = 0;
+        viewport.dispatchEvent(new Event('scroll'));
+      }
+    });
   }, SCREEN);
 }
 
@@ -40,16 +48,18 @@ async function showViewport(page: Page, shown: { height: number; offsetTop: numb
   }, shown);
 }
 
-const KEYBOARD = { height: 110, offsetTop: 40 };
-// Safari on iOS 26 can keep the offset after the keyboard closed.
-const NO_KEYBOARD = { height: SCREEN.height, offsetTop: KEYBOARD.offsetTop };
+// What the keyboard leaves on two iPhones: with Safari's bar out of the way, and between that bar and the keyboard's.
+const KEYBOARDS = [{ height: 110, offsetTop: 40 }, { height: 50, offsetTop: 40 }];
+type Keyboard = (typeof KEYBOARDS)[number];
+// Safari on an iPhone can keep the offset after the keyboard closed.
+const NO_KEYBOARD = { height: SCREEN.height, offsetTop: 40 };
 
 // The controls the visitor writes and sends with lie whole on the part of the screen the keyboard leaves.
-async function expectBoxInView(page: Page, layer: string) {
+async function expectBoxInView(page: Page, layer: string, keyboard: Keyboard) {
   for (const part of ['.aic-field', '.aic-field-input', '.aic-send']) {
     const { y, height } = (await page.locator(`${layer} ${part}`).boundingBox())!;
-    expect(y, part).toBeGreaterThanOrEqual(KEYBOARD.offsetTop);
-    expect(y + height, part).toBeLessThanOrEqual(KEYBOARD.offsetTop + KEYBOARD.height);
+    expect(y, part).toBeGreaterThanOrEqual(keyboard.offsetTop);
+    expect(y + height, part).toBeLessThanOrEqual(keyboard.offsetTop + keyboard.height);
   }
 }
 
@@ -68,30 +78,57 @@ test.describe('on a touch screen', () => {
       expect(await pageIsHeld(page)).toBe(false);
     });
 
-    test(`the question box of the ${each.form} stays over the keyboard each time it opens`, async ({ page }) => {
-      await addKeyboard(page);
-      await openForm(page, each);
-      const layer = page.locator(each.layer);
-      const box = layer.getByRole('textbox', { name: 'Ask a question' });
-      const close = layer.getByRole('button', { name: 'Close' });
-      for (const text of ['One line', 'One\ntwo\nthree\nfour\nfive\nsix\nseven\neight']) {
-        await box.tap();
-        await showViewport(page, KEYBOARD);
-        await box.fill(text);
-        await expectBoxInView(page, each.layer);
-        // The last line is in reach of a swipe inside the box.
-        expect(await box.evaluate((field) => {
-          field.scrollTop = field.scrollHeight;
-          return field.scrollHeight - field.clientHeight - field.scrollTop;
-        })).toBeLessThanOrEqual(1);
-        // The box keeps its place until the keyboard is gone, so a tap on Send lands on the button.
-        await box.blur();
-        await expectBoxInView(page, each.layer);
-        await showViewport(page, NO_KEYBOARD);
-        await expect(close).toBeInViewport({ ratio: 1 });
-        expect(await layer.boundingBox()).toEqual({ x: 0, y: 0, ...SCREEN });
-      }
-    });
+    for (const keyboard of KEYBOARDS) {
+      test(`the question box of the ${each.form} stays in the ${keyboard.height} pixels over the keyboard`, async ({
+        page,
+      }) => {
+        await addKeyboard(page);
+        await openForm(page, each);
+        const layer = page.locator(each.layer);
+        const box = layer.getByRole('textbox', { name: 'Ask a question' });
+        const close = layer.getByRole('button', { name: 'Close' });
+        for (const text of ['One line', 'One\ntwo\nthree\nfour\nfive\nsix\nseven\neight']) {
+          await box.tap();
+          await showViewport(page, keyboard);
+          await expectBoxInView(page, each.layer, keyboard);
+          await box.fill(text);
+          await expectBoxInView(page, each.layer, keyboard);
+          // The last line is in reach of a swipe inside the box.
+          expect(await box.evaluate((field) => {
+            field.scrollTop = field.scrollHeight;
+            return field.scrollHeight - field.clientHeight - field.scrollTop;
+          })).toBeLessThanOrEqual(1);
+          // The box keeps its place until the keyboard is gone, so a tap on Send lands on the button.
+          await box.blur();
+          await expectBoxInView(page, each.layer, keyboard);
+          await showViewport(page, NO_KEYBOARD);
+          await expect(close).toBeInViewport({ ratio: 1 });
+          expect(await layer.boundingBox()).toEqual({ x: 0, y: 0, ...SCREEN });
+        }
+      });
+    }
+
+    // Safari on an iPhone takes the taps where the keyboard had moved the page until the page scrolls, and the page
+    // behind the form never scrolls by hand (https://bugs.webkit.org/show_bug.cgi?id=254861).
+    for (const start of [0, 200]) {
+      test(`the keyboard closing over the ${each.form} nudges the page at ${start}`, async ({ page }) => {
+        await addKeyboard(page);
+        await page.goto(`/?module=${each.form}`);
+        await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), start);
+        await page.locator(each.opener).evaluate((opener: HTMLElement) => opener.click());
+        const layer = page.locator(each.layer);
+        await expect(layer).toBeVisible();
+        const from = await page.evaluate(() => window.scrollY);
+        for (let time = 0; time < 2; time += 1) {
+          await layer.getByRole('textbox', { name: 'Ask a question' }).focus();
+          await showViewport(page, KEYBOARDS[1]);
+          await showViewport(page, NO_KEYBOARD);
+          await expect.poll(() => page.evaluate(() => window.visualViewport!.offsetTop)).toBe(0);
+          await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(from);
+          expect(await pageIsHeld(page)).toBe(true);
+        }
+      });
+    }
   }
 });
 

@@ -100,8 +100,8 @@ export function useScrollLock(enabled: boolean) {
 export const VIEWPORT_TOP = '--aic-viewport-top';
 export const VIEWPORT_HEIGHT = '--aic-viewport-height';
 
-// The mark forms.css reads to give the question box the room the keyboard leaves on a phone held sideways, about 110
-// pixels, less than the header and the box take together.
+// The mark forms.css reads to give the question box the room the keyboard leaves on a phone held sideways, 50 to
+// 110 pixels, less than the header and the box take together.
 export const TYPING_SHORT = 'data-typing-short';
 
 // Under this height, in pixels, the header, the question box and a line of the conversation no longer fit. A phone
@@ -112,6 +112,24 @@ const SHORT_HEIGHT = 200;
 // so the height counts as it would without the zoom.
 export function typingShort(typing: boolean, { height, scale }: Pick<VisualViewport, 'height' | 'scale'>): boolean {
   return typing && height * scale < SHORT_HEIGHT;
+}
+
+// The least the visual viewport grows by, in pixels, when a keyboard closes. The bar of suggestions over the keyboard
+// and the browser's own bars are shorter.
+const KEYBOARD_GROWTH = 100;
+
+// Whether the visual viewport grew from one height to the next as it does when the keyboard closes.
+export function keyboardClosed(before: number, after: number): boolean {
+  return after - before >= KEYBOARD_GROWTH;
+}
+
+// Moves the page behind by one pixel, which the hold of the page puts back at its scroll event. Once the keyboard
+// closed, Safari on an iPhone can keep taking the taps where the keyboard had moved the page, so the question box and
+// Send miss them until the page scrolls (https://bugs.webkit.org/show_bug.cgi?id=254861). The held page never scrolls
+// by the visitor's hand.
+export function nudgePage(view: Pick<ScrollingView, 'scrollX' | 'scrollY' | 'scrollTo'>): void {
+  const { scrollX, scrollY } = view;
+  view.scrollTo({ left: scrollX, top: scrollY > 0 ? scrollY - 1 : 1, behavior: 'instant' });
 }
 
 type LayerStyle = Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'>;
@@ -141,7 +159,18 @@ export function useViewportFit(layerRef: RefObject<HTMLElement | null>, enabled:
     if (!enabled || !layer || !viewport) {
       return undefined;
     }
+    // The height without a pinch's zoom, so that zooming out never reads as the keyboard closing.
+    const heightNow = () => viewport.height * viewport.scale;
+    let height = heightNow();
+    let frame = 0;
     const fit = () => {
+      const before = height;
+      height = heightNow();
+      if (keyboardClosed(before, height)) {
+        // In the next frame, once the browser has given the page its full height back.
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => nudgePage(window));
+      }
       fitToViewport(layer.style, viewport, document.documentElement.clientHeight);
       layer.toggleAttribute(TYPING_SHORT, typingShort(layer.querySelector('textarea:focus') !== null, viewport));
     };
@@ -149,6 +178,7 @@ export function useViewportFit(layerRef: RefObject<HTMLElement | null>, enabled:
     viewport.addEventListener('resize', fit);
     viewport.addEventListener('scroll', fit);
     return () => {
+      cancelAnimationFrame(frame);
       viewport.removeEventListener('resize', fit);
       viewport.removeEventListener('scroll', fit);
       releaseViewport(layer.style);

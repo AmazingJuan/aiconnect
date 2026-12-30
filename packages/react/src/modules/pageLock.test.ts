@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  fitToViewport, lockPageScroll, releaseViewport, typingShort, VIEWPORT_HEIGHT, VIEWPORT_TOP,
+  fitToViewport, keyboardClosed, lockPageScroll, nudgePage, releaseViewport, typingShort, VIEWPORT_HEIGHT, VIEWPORT_TOP,
 } from './pageLock.ts';
 
 // A window that scrolls where it is told and calls its scroll listeners, as a browser does after a scroll.
@@ -157,4 +157,25 @@ test('the question box takes the screen only while the visitor writes on what a 
   assert.equal(typingShort(true, { height: 400, scale: 1 }), false);
   // An upright phone the visitor zoomed in on four times.
   assert.equal(typingShort(true, { height: 185, scale: 4 }), false);
+});
+
+test('the viewport grows by a keyboard when it closes, and by less when a bar leaves', () => {
+  assert.equal(keyboardClosed(50, 292), true);
+  assert.equal(keyboardClosed(412, 740), true);
+  assert.equal(keyboardClosed(110, 154), false);
+  assert.equal(keyboardClosed(292, 338), false);
+  assert.equal(keyboardClosed(292, 50), false);
+});
+
+test('a nudge scrolls the held page by one pixel, and the hold puts it back', () => {
+  for (const [top, nudged] of [[0, 1], [640, 639]]) {
+    const held = page('', '', view(0, top));
+    const release = lockPageScroll(held);
+    nudgePage(held.view);
+    assert.equal(held.view.scrollY, nudged);
+    // The scroll event the browser fires for it.
+    held.view.scrollBy(0);
+    assert.equal(held.view.scrollY, top);
+    release();
+  }
 });
