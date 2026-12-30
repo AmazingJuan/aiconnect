@@ -1,0 +1,52 @@
+name: iOS check (temporary)
+on:
+  push:
+    branches: [tmp/ios-check]
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: xcode-27
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: main, repo: tensorpass/aiconnect, ref: e87f5953b39f130eb02971cff33c6d9eaf55f22d }
+          - { variant: pr, repo: AmazingJuan/aiconnect, ref: 7bdd2d02fe86ab528b03e59c6d82832b50ec6e32 }
+          - { variant: fix, repo: AmazingJuan/aiconnect, ref: tmp/ios-check }
+    env:
+      IOS: '27.2'
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { path: tools, persist-credentials: false }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { path: app, repository: '${{ matrix.repo }}', ref: '${{ matrix.ref }}', persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 26 }
+      - name: Boot the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const k=Object.keys(d).find(k=>k.endsWith('iOS-27-2'));console.log(d[k].find(x=>x.name==='iPhone 17').udid)")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$UDID"
+      - name: Build the demo
+        working-directory: app
+        run: npm ci && npm run build
+      - name: Install Appium
+        working-directory: tools/ios-check
+        run: |
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund appium@4.2.0 appium-xcuitest-driver@13.17.4 webdriverio@10.2.0
+      - name: Check
+        working-directory: tools/ios-check
+        run: |
+          (cd ../../app && npm run dev > ../demo.log 2>&1 &)
+          npx appium --log ../../appium.log --log-level error:debug > /dev/null 2>&1 &
+          xcrun simctl bootstatus "$UDID"
+          for i in $(seq 60); do curl -sf localhost:4605 >/dev/null && curl -sf localhost:4723/status >/dev/null && break; sleep 2; done
+          node run.mjs ${{ matrix.variant }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'ios-${{ matrix.variant }}', path: "tools/ios-check/out\nappium.log\ndemo.log" }
